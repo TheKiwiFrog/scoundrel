@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scoundrel</title>
+<meta name="description" content="A solo dungeon-crawl card game in pixel art, with the classic Scoundrel rules.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#6b3a1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scoundrel">
+<style>@font-face{font-family:'Jersey 15';src:url(jersey-15.woff2) format('woff2');font-display:swap}</style>
+<style>
+:root{color-scheme:light;--px:3px;--ch:132px;--ov:52px;--sw:56px;--sh2:78px;--bark:#4a2417;--wood:#b5692f;--wood2:#d98e46;--pale:#fbe3ae;--pale2:#f0c983;--ink:#40200f;--red:#c22f35;--green:#2f7d3a;--grass:#5fb04a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#2f7a4a;color:var(--ink);font:21px/1.2 'Jersey 15','Trebuchet MS',sans-serif;overflow-x:clip;font-synthesis:none;-webkit-tap-highlight-color:transparent}
+canvas{image-rendering:pixelated;display:block}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.wood,.paper,.btn{border:0;box-shadow:0 calc(-1*var(--px)) 0 var(--bark),0 var(--px) 0 var(--bark),calc(-1*var(--px)) 0 0 var(--bark),var(--px) 0 0 var(--bark),inset 0 var(--px) 0 var(--hi),inset 0 calc(-1*var(--px)) 0 var(--lo);margin:var(--px)}
+.wood{--hi:#e9a75c;--lo:#8a4a20;background:repeating-linear-gradient(0deg,var(--wood) 0 21px,#a45c27 21px 24px)}
+.paper{--hi:#fff5d2;--lo:#d9a45c;background:var(--pale)}
+.btn{--hi:#ffe9a8;--lo:#c07a2c;background:#f6bf58;min-height:44px;padding:6px 14px}
+.btn:hover:not(:disabled){background:#ffd074}.btn:active:not(:disabled){transform:translateY(3px)}
+.btn:disabled{--hi:#d9b98a;--lo:#a57e50;background:#c9a472;color:#6e4a2c;cursor:default}
+.btn.go{--hi:#b7ec7c;--lo:#3f8a35;background:#7cc84e}.btn.go:hover{background:#90da60}
+.btn.bad{--hi:#ffab8c;--lo:#98262f;background:#e8604c;color:#2c0a0a}.btn.bad:hover{background:#f5765f}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#top{display:flex;align-items:center;gap:6px;padding:4px max(10px,env(safe-area-inset-left));background:#6b3a1e;box-shadow:0 3px 0 #3b1c12;position:relative;z-index:2}
+#top h1{font-size:29px;line-height:1;margin:0 auto 0 0;white-space:nowrap;flex:none;color:#ffe7a6;text-shadow:0 3px 0 #3b1c12}
+#top .btn{padding:4px 10px;white-space:nowrap}#top .ic{width:44px;padding:0;display:grid;place-items:center}
+#scene{position:relative;height:calc(var(--px)*44);overflow:hidden;box-shadow:0 3px 0 #3b1c12,0 6px 0 #b5692f,0 12px 0 #8a4a20,0 15px 0 #3b1c12;margin-bottom:15px;background:#8fd3f0}
+#cv{position:absolute;left:0;bottom:0}
+#hud{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:space-between;align-items:flex-start;padding:0 12px;max-width:820px;margin:auto}
+#hud>div{display:flex;align-items:center;gap:7px;padding:5px 9px;font-size:22px;white-space:nowrap;line-height:1}
+#hearts{display:flex;gap:1px}
+.pop{position:absolute;font-size:37px;font-weight:700;color:#fff;text-shadow:0 3px 0 #3b1c32,3px 0 0 #3b1c32,-3px 0 0 #3b1c32,0 -3px 0 #3b1c32;animation:pop 1s steps(10) both;pointer-events:none}
+@keyframes pop{from{transform:translateY(12px)}60%{opacity:1}to{transform:translateY(-26px);opacity:0}}
+.shake{animation:shake .3s steps(4)}@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+</style>
+<header id="top"><h1>Scoundrel</h1>
+<button class="btn" id="mode"></button>
+<button class="btn ic" id="snd" aria-label="Sound and vibration"></button>
+<button class="btn ic" id="stat" aria-label="Stats and best scores"></button>
+<button class="btn ic" id="help" aria-label="How to play">?</button></header>
+<div id="scene"><canvas id="cv"></canvas><div id="hud"><div class="wood"><span id="hearts"></span><b id="hp" style="color:#fff3c4;text-shadow:0 2px 0 #4a2417"></b></div></div></div>
+<style>
+main{max-width:820px;margin:auto;padding:8px 10px max(14px,env(safe-area-inset-bottom));display:grid;gap:9px}
+#say{min-height:23px;text-align:center;color:#fffbe0;text-shadow:0 2px 0 #0009;font-size:22px}
+#foot .btn{white-space:nowrap;padding-inline:4px}
+#room{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;width:100%;max-width:470px;margin:auto}
+.card{position:relative;height:calc(var(--ch) + var(--ov));background:none;border:0;padding:0;margin:3px;display:block}
+.card .k{position:absolute;inset:var(--ov) 0 0}
+.k{background:#fffdf4;color:#2a1a30;box-shadow:0 -3px 0 #3b1c32,0 3px 0 #3b1c32,-3px 0 0 #3b1c32,3px 0 0 #3b1c32,inset 0 -3px 0 #dccfb6,0 9px 0 #0003}
+.k.r{color:#cc2436}.k .co{position:absolute;left:3px;top:22px;font-size:29px;line-height:.8;display:grid;justify-items:center;width:20px;letter-spacing:-1px}
+.k .co.b{left:auto;top:auto;right:3px;bottom:4px;transform:rotate(180deg)}.k i{position:absolute;transform:translate(-50%,-50%)}
+.k .court{position:absolute;left:29%;right:29%;top:26%;bottom:9%;border:3px solid #d9b45a;background:#f8eed2;display:grid;place-content:center;justify-items:center}
+.card .sh{position:absolute;left:50%;top:calc(var(--px)*22);width:54px;height:6px;margin-left:-27px;background:#0003}
+.fig{position:absolute;left:50%;top:0;margin-left:calc(var(--px)*-12);z-index:2}.fig canvas{animation:bob 1.1s steps(1) infinite}@keyframes bob{50%{transform:translateY(-3px)}}
+.tag{position:absolute;right:-3px;bottom:3px;background:#c22f35;color:#fff;font-size:20px;line-height:1;padding:2px 5px;box-shadow:0 0 0 3px #3b1c32}
+.card.on .k,.card.glow .k{outline:4px solid #fff;outline-offset:3px}.card.on{transform:translateY(-5px)}.card.glow{outline:0;animation:none}.card.glow .k{animation:glow .8s steps(2) infinite}
+.card:focus-visible{outline:0}.card:focus-visible .k{outline:4px solid #fff;outline-offset:3px}
+.gap{margin:calc(var(--ov) + 3px) 3px 3px;height:var(--ch)}.gap,.spot{box-shadow:inset 0 3px 0 #0003,inset 3px 0 0 #0003,inset 0 -3px 0 #ffffff1c,inset -3px 0 0 #ffffff1c;background:#0002}
+.back{background:#fffdf4;box-shadow:0 -3px 0 #3b1c32,0 3px 0 #3b1c32,-3px 0 0 #3b1c32,3px 0 0 #3b1c32}.back canvas{width:100%;height:100%}.card .back{position:absolute;inset:0;z-index:3}
+#table{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;color:#fffbe0;text-align:center;font-size:19px;line-height:1.1;text-shadow:0 2px 0 #0008}
+#table span{white-space:nowrap}#table>div>div{position:relative;height:var(--sh2);margin:3px 3px 9px}#deckP,#discP{width:calc(var(--sw) + 9px)}
+#table .k,#table .back,#table .spot{position:absolute;width:var(--sw);height:var(--sh2);top:0;left:0;text-shadow:none}
+.mini .co{top:9px!important}.mini i{top:66%;left:56%}#wpn{width:100%;text-align:left}#wpn .fig{top:auto;bottom:calc(100% - 7px);left:calc(var(--sw)/2);margin-left:-24px}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#fx>*{position:absolute;width:var(--sw);height:var(--sh2);transform-origin:0 0}#fx .fig{width:auto;height:auto;margin:0}
+#act{display:flex;gap:6px;justify-content:center;min-height:62px;margin-bottom:20px}
+#act .btn{flex:1 1 140px;max-width:300px;line-height:1.1}#act small{display:block;font-size:18px;font-weight:400}
+#foot{display:flex;gap:6px;width:100%;max-width:470px;margin:auto}#table{width:100%;max-width:560px;margin:auto}#foot .btn{flex:1}
+#end{padding:16px;text-align:center;display:grid;gap:8px;justify-items:center}
+#end h2{margin:0;font-size:40px;line-height:1.05}#end p{margin:0;font-weight:400}#end .big{font-size:73px;line-height:1;font-weight:700}
+#end div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+[hidden]{display:none!important}
+#coach{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;align-items:center;padding:9px 11px;font-size:21px;line-height:1.15;min-height:108px}
+#coach .slot{background:#8fd362;box-shadow:inset 0 3px 0 #5f9f3e,inset 3px 0 0 #5f9f3e;padding:4px}#coach p{margin:0}#coach small{display:block;font-size:18px;color:#8a4a20}
+.glow{animation:glow .8s steps(2) infinite;outline:4px solid #fff;outline-offset:3px}@keyframes glow{50%{outline-color:#ffd84a}}
+#coach.nudge{animation:shake .3s steps(4)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}dialog .set .btn{width:110px;margin:3px}
+#tries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#tries .btn{width:auto;margin:3px}
+dialog{border:0;padding:0;background:none;color:var(--ink);width:min(520px,94vw);max-height:88dvh;overflow:visible}
+dialog::backdrop{background:#1d2f1ecc}
+dialog>div{padding:16px;max-height:84dvh;overflow:auto;font-weight:400}
+dialog h2{margin:0 0 10px;font-size:35px;line-height:1.05}dialog h3{margin:16px 0 4px;font-size:24px}dialog p{margin:0 0 8px}
+dialog ul{margin:0;padding-left:20px}dialog li{margin-bottom:5px}dialog .btn{width:100%;margin:14px 0 3px}
+#nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 6px}#nums b{display:block;font-size:35px;line-height:1}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#days span{background:#ecc889;padding:4px 0;font-size:17px;line-height:1.15}#days b{display:block;font-size:22px}
+#days .w{background:#8fd362}#days .l{background:#f0977f}
+#runs div{display:flex;gap:8px;padding:5px 0;border-top:3px solid #ecc889}#runs b{margin-left:auto}
+@media(min-width:700px) and (min-height:900px){:root{--px:4px;--ch:190px;--ov:70px;--sw:76px;--sh2:106px}#room{gap:16px;max-width:620px}.k .co{top:30px;left:6px;font-size:36px;width:26px}.k .co.b{right:6px;bottom:6px}.card .sh{width:72px;margin-left:-36px}}
+@media(max-width:379px){#top h1{font-size:24px}#top .btn{padding:4px 7px;font-size:18px}#top .ic{padding:0}}
+</style>
+<main>
+<div id="say" role="status"></div>
+<section id="coach" class="paper" aria-live="polite" hidden></section>
+<div id="room"></div>
+<section id="end" class="paper" hidden></section>
+<div id="act"></div>
+<section id="table"><div id="deckP"><div></div><span id="deck"></span></div><div id="wpn"><div></div><span></span></div><div id="discP"><div></div><span></span></div></section>
+<div id="foot"><button class="btn" id="undo">Undo</button><button class="btn" id="leave" hidden>Leave tutorial</button><button class="btn" id="fresh">New run</button></div>
+</main>
+<div id="fx" aria-hidden="true"></div>
+<dialog id="dHelp" aria-label="How to play"><div class="paper"><h2>How to play</h2>
+<button class="btn go" id="tut" style="margin:0 0 14px">Play the 2-minute tutorial</button>
+<p>Clear all 44 cards without dropping to 0 health. You start with 20, which is also the maximum.</p>
+<h3>Each room</h3><ul><li>Four cards are dealt. Play three; the fourth stays for the next room.</li><li>Before touching a room you can run away: its cards go under the deck. You can't run twice in a row.</li></ul>
+<h3>The cards</h3><ul><li><b>Clubs and spades</b> are monsters, 2 to 14. Jack is 11, queen 12, king 13, ace 14. Barehanded, you take their full value as damage.</li><li><b>Diamonds</b> are weapons. The weapon's value comes off the damage. A new weapon replaces the old one.</li><li><b>Hearts</b> are potions. Only the first one in each room heals; a second is wasted.</li></ul>
+<h3>Weapons wear down</h3><p>After a kill, a weapon only works on monsters of the same value or lower than the last one it killed.</p>
+<h3>Score</h3><p>Win: your remaining health, plus the value of the last potion if you finish on it with full health. Lose: minus the value of every monster still in the dungeon.</p>
+<h3>This version</h3><ul><li>Under your weapon you see the highest monster it still works on.</li><li>The daily dungeon has the same card order for everyone that day. You get one attempt, and undo can't take back a newly revealed room.</li><li>In a free run you can undo as far as you like until the run ends.</li><li>Runs you abandon aren't counted.</li><li>Keyboard: 1–4 pick a card, W weapon, B barehanded, Enter use, R run, U undo.</li></ul>
+<p style="margin-top:14px">Scoundrel was designed by Zach Gage and Kurt Bieg (2011).</p><button class="btn go" data-x>Back to the dungeon</button></div></dialog>
+<dialog id="dStat" aria-label="Stats and best scores"><div class="paper"><h2>Stats and best scores</h2><div id="nums"></div><h3>Daily dungeon, last 14 days</h3><div id="days"></div><h3>Best scores</h3><div id="runs"></div><p id="sync" style="margin-top:12px"></p><button class="btn go" data-x>Back to the dungeon</button></div></dialog>
+<dialog id="dSet" aria-label="Sound and vibration"><div class="paper"><h2>Sound and vibration</h2>
+<div class="set"><span>Sound effects</span><button class="btn" id="bSnd"></button></div><div class="set"><span>Vibration</span><button class="btn" id="bVib"></button></div>
+<p id="vibNote"></p><div id="tries"></div><button class="btn go" data-x>Back to the dungeon</button></div></dialog>
+<dialog id="dNew" aria-label="Start a new run"><div class="paper"><h2>Abandon this run?</h2><p>It won't count in your stats, and you can't come back to it.</p><button class="btn bad" id="yes">Abandon and start again</button><button class="btn" data-x>Keep playing</button></div></dialog>
+<script src="art.js"></script><script src="rules.js"></script><script src="game.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
