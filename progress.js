@@ -3,6 +3,7 @@ const RANKS = [ // title and the hood colour it unlocks
   ['Pickpocket', '#3f8f6a'], ['Lookout', '#4a7fc0'], ['Cutpurse', '#c8553a'], ['Burglar', '#7a5ab8'], ['Smuggler', '#d08a2e'],
   ['Swashbuckler', '#2fa0a8'], ['Highwayman', '#b83a6a'], ['Shadow', '#4a4460'], ['Master thief', '#d8b82e'], ['Legend', '#e8e2d0'],
 ];
+const MASTER = 5; // kills needed to master a monster
 const levelAt = l => 75 * l * (l - 1); // total XP needed to reach level l
 const runInfo = {};
 function readRun(r) {
@@ -41,7 +42,7 @@ function progress(runs, today) {
   for (let x = days.has(today) ? today : dayBefore(today); days.has(x); x = dayBefore(x)) p.dailyNow++;
   p.level = 1; while (p.xp >= levelAt(p.level + 1)) p.level++;
   p.from = levelAt(p.level); p.to = levelAt(p.level + 1); p.rank = RANKS[Math.min(p.level, RANKS.length) - 1];
-  p.kinds = Object.keys(p.foes).length; p.dragons = (p.foes.c14?.n || 0) + (p.foes.s14?.n || 0);
+  p.kinds = Object.keys(p.foes).length; p.mastered = Object.values(p.foes).filter(f => f.n >= MASTER).length; p.dragons = (p.foes.c14?.n || 0) + (p.foes.s14?.n || 0);
   return p;
 }
 // id, name, what to do, picture (a card, or an icon name), current value, goal
@@ -59,7 +60,7 @@ const TROPHIES = [
   ['chain', 'Well-oiled blade', 'Slay 5 monsters with one weapon', { s: 'd', v: 8 }, p => p.chain, 5],
   ['wall', 'Brick wall', 'Block 100 damage in one run', { s: 'd', v: 7 }, p => p.maxBlock, 100],
   ['dragon', 'Dragon slayer', 'Slay 5 dragons', { s: 'c', v: 14 }, p => p.dragons, 5],
-  ['zoo', 'Monster scholar', 'Slay all 26 monsters in the bestiary', { s: 's', v: 9 }, p => p.kinds, 26],
+  ['zoo', 'Monster scholar', 'Master all 26 monsters by slaying each one 5 times', { s: 's', v: 9 }, p => p.mastered, 26],
   ['habit', 'Creature of habit', 'Play the daily three days in a row', { s: 's', v: 3 }, p => p.dailyBest, 3],
   ['month', 'Local hero', 'Play 30 dailies', 'cup', p => p.dailies, 30],
 ];

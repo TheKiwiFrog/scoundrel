@@ -222,7 +222,7 @@ function xpBar(p, from) { const i = mk('i'), w = x => Math.max(0, Math.min(100, 
 function stats(e, quiet) {
   const p = progress(runs, day()), next = RANKS[p.level], body = [], got = TROPHIES.filter(t => hasWon(t, p)).length;
   if (!quiet) { const h = mk('div', 'pic', pic(heroOf(p.rank), 3)); $('me').replaceChildren(h, mk('div', '', mk('h2', '', p.rank[0]), xpBar(p), mk('p', '', `Level ${p.level}. ${p.to - p.xp} XP to ${next ? next[0].toLowerCase() : 'level ' + (p.level + 1)}`))); }
-  $('tCups').textContent = `Trophies ${got}/${TROPHIES.length}`; $('tZoo').textContent = `Bestiary ${p.kinds}/26`;
+  $('tCups').textContent = `Trophies ${got}/${TROPHIES.length}`; $('tZoo').textContent = `Bestiary ${p.mastered}/26`;
   for (const [k, id] of [['hero', 'tHero'], ['cups', 'tCups'], ['zoo', 'tZoo']]) { $(id).ariaSelected = tab === k; $(id).onclick = () => { tab = k; told = null; play('pick'); stats(null, true); $('pane').scrollTop = 0; }; }
   const tell = (a, b) => { const d = mk('div', '', mk('b', '', a), b); d.id = 'tell'; return d; };
   if (tab === 'hero') {
@@ -240,8 +240,8 @@ function stats(e, quiet) {
     body.push(mk('div', 'grid', ...TROPHIES.map(t => { const ok = hasWon(t, p), b = mk('button', ok ? '' : 'no', image(t[3], 2)); if (!ok && t[5] > 1) { const i = mk('i'); i.style.width = Math.min(100, t[4](p) / t[5] * 100) + '%'; b.append(mk('div', 'bar', i)); }
       b.ariaLabel = `${t[1]}, ${ok ? 'earned' : 'locked'}`; b.ariaPressed = told === t[0]; b.onclick = () => { told = t[0]; play(ok ? 'equip' : 'pick'); buzz(ok ? 'equip' : 'weapon'); stats(null, true); }; return b; })));
   } else {
-    const f = p.foes[told], c = told && { s: told[0], v: +told.slice(1) }; body.push(!told ? tell(p.kinds === 26 ? 'Every monster catalogued' : `${p.kinds} of 26 monsters slain`, 'Slay a monster to reveal it. Tap one for its record.') : f ? tell(`${nameOf(c)}, ${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}`, `Slain ${plural(f.n, 'time')}. It has cost you ${f.d} health.`) : tell('???', `${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}. You haven’t slain this one yet.`));
-    const cells = []; for (let v = 2; v <= 14; v++) for (const s of 'cs') { const k = s + v, x = p.foes[k], n = mk('span', '', x ? '×' + x.n : '?'), b = mk('button', x ? '' : 'no', pic(art({ s, v }), 2), n); b.ariaLabel = x ? `${nameOf({ s, v })}, slain ${plural(x.n, 'time')}` : 'Undiscovered monster'; b.ariaPressed = told === k; b.onclick = () => { told = k; play('pick'); buzz('monster'); stats(null, true); }; cells.push(b); }
+    const f = p.foes[told], c = told && { s: told[0], v: +told.slice(1) }; body.push(!told ? tell(p.mastered === 26 ? 'Every monster mastered' : `${p.mastered} of 26 monsters mastered`, `Slay a monster ${MASTER} times to master it. Tap one for its record.`) : f ? tell(`${nameOf(c)}, ${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}`, `Slain ${plural(f.n, 'time')}. ${f.n >= MASTER ? 'Mastered!' : `${MASTER - f.n} more to master it.`} It has cost you ${f.d} health.`) : tell('???', `${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}. You haven’t slain this one yet.`));
+    const cells = []; for (let v = 2; v <= 14; v++) for (const s of 'cs') { const k = s + v, x = p.foes[k], n = mk('span', '', x ? '×' + x.n : '?'), b = mk('button', x ? x.n >= MASTER ? 'gold' : '' : 'no', pic(art({ s, v }), 2), n); if (x && x.n < MASTER) { const i = mk('i'); i.style.width = x.n / MASTER * 100 + '%'; b.append(mk('div', 'bar', i)); } b.ariaLabel = x ? `${nameOf({ s, v })}, slain ${plural(x.n, 'time')}` : 'Undiscovered monster'; b.ariaPressed = told === k; b.onclick = () => { told = k; play('pick'); buzz('monster'); stats(null, true); }; cells.push(b); }
     body.push(mk('div', 'grid zoo', ...cells));
   }
   const y = $('pane').scrollTop, was = document.activeElement?.ariaLabel; $('pane').replaceChildren(...body); $('pane').scrollTop = y;
