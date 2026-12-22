@@ -4,7 +4,7 @@ A pixel art version of the solo card game Scoundrel. Runs in any browser, works 
 
 - Classic 44-card rules
 - Daily dungeon with the same card order for everyone
-- Guided tutorial, undo, sound, vibration (Android), stats and best scores
+- Guided tutorial, undo, sound, vibration (Android), ranks, trophies and a bestiary
 
 Stats are saved in the browser on each device. Nothing is sent anywhere.
 
@@ -18,6 +18,7 @@ It is plain HTML and JavaScript with no build step. Serve the folder, for exampl
 |---|---|
 | `rules.js` | Game rules, deck shuffling and scoring |
 | `art.js` | Pixel art, drawn in code |
+| `progress.js` | Ranks, trophies and bestiary, worked out from finished runs |
 | `game.js` | Interface, animation, sound, vibration and saved stats |
 | `index.html` | Page and styles |
 | `sw.js` | Offline support. Change the cache name if you add or rename files |

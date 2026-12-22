@@ -12,6 +12,7 @@ const SUIT = { h: [HEART, '#e23a48'], d: [['...#...', '..###..', '.#####.', '###
 const icons = {
   full: bits(HEART, '#e8394a'), half: bits(HEART.map(r => r.slice(0, 4) + r.slice(4).replace(/#/g, 'x')), '#e8394a'), none: bits(HEART.map(r => r.replace(/[#o]/g, 'x')), '#e8394a'),
   on: bits(['...#...#.', '..##.#..#', '####..#.#', '####..#.#', '####..#.#', '..##.#..#', '...#...#.'], '!#40200f', null), off: bits(['...#.....', '..##.#..#', '####..##.', '####..##.', '####..##.', '..##.#..#', '...#.....'], '!#a03028', null),
+  flame: bits(['...#...', '..##...', '..###..', '.#####.', '##o###.', '##oo###', '.#oo##.', '..###..'], '#f0652e'), skull: bits(['.#####.', '#######', '#xx#xx#', '#xx#xx#', '###x###', '.#####.', '.#.#.#.'], '#f4ecd8'),
   cup: bits(['#########', '#.#####.#', '#.#####.#', '.#######.', '...###...', '....#....', '..#####..'], '!#40200f', null),
 };
 for (const s in SUIT) icons[s] = bits(...SUIT[s]);
@@ -67,7 +68,7 @@ async function sync() {
     cloud = col; store.set('runs', runs);
     for (const r of runs) if (!there.has(r.id)) await col.doc(r.id).set(r);
     syncText = 'Stats are private to you and follow you across devices.';
-    if (!cur().moves.length) load(mode); if ($('dStat').open) stats();
+    if (!cur().moves.length) load(mode); if ($('dStat').open) stats(); stage.dress();
   } catch { cloud = null; }
 }
 function record() {
@@ -103,7 +104,7 @@ function act(m) {
   if (e.t === 'drink') { say = e.waste ? 'Second potion this room: no effect.' : e.h ? `You recover ${e.h} health.` : 'Already at full health.'; play(e.h ? 'drink' : 'waste'); buzz(e.h ? 'drink' : 'waste'); if (e.h) float('+' + e.h, 22, '#b8ff8a'); }
   if (e.t === 'run') { say = 'You slip away. No running from this one.'; play('run'); buzz('run'); }
   if (g.dealt.length && !g.over) play('deal');
-  if (g.over) { record(); setTimeout(() => { play(g.over); buzz(g.over); }, 450); }
+  if (g.over) { record(); stage.dress(); setTimeout(() => { play(g.over); buzz(g.over); }, 450); }
   draw(); move({ ...e, cards: before }, was); if (g.dealt.length) deal(g.dealt, 380);
 }
 const canUndo = () => { const s = cur(); if (learning() || g.over || !s.moves.length) return false; return mode === 'free' || !g.dealt.length; };
@@ -171,7 +172,7 @@ function draw() {
   $('mode').textContent = mode === 'free' ? 'Daily' : 'Free run';
   $('snd').replaceChildren(pic(mute ? icons.off : icons.on, 2)); $('stat').replaceChildren(pic(icons.cup, 2));
   $('say').textContent = say; $('say').hidden = !!g.over || tut; $('room').hidden = $('act').hidden = $('table').hidden = !!g.over || done; $('end').hidden = !g.over && !done;
-  $('coach').hidden = !tut || done; if (tut && !done) { const n = s.moves.length, d = document.createElement('div'), p = document.createElement('p'), t = document.createElement('small'); d.className = 'slot'; d.append(pic(sprite(24, 24, HERO), 2)); t.textContent = `Step ${n + 1} of ${STEPS.length}`; p.append(STEPS[n][1], t); $('coach').replaceChildren(d, p); }
+  $('coach').hidden = !tut || done; if (tut && !done) { const n = s.moves.length, d = document.createElement('div'), p = document.createElement('p'), t = document.createElement('small'); d.className = 'slot'; d.append(pic(heroOf(RANKS[0]), 2)); t.textContent = `Step ${n + 1} of ${STEPS.length}`; p.append(STEPS[n][1], t); $('coach').replaceChildren(d, p); }
   $('room').replaceChildren(...g.room.map((c, i) => {
     if (!c) return box('gap');
     const b = document.createElement('button'), court = isFoe(c) && c.v > 10; b.className = 'card' + (sel === i ? ' on' : '') + (w && w !== 'a' && +w[0] === i && sel !== i ? ' glow' : '');
@@ -207,22 +208,57 @@ function finish() {
   const row = document.createElement('div'); e.append(row);
   if (mode === 'free') row.append(btn('New run', '', 'go', fresh));
   else { add('p', 'A new daily dungeon opens at midnight.'); row.append(btn('Play a free run', '', 'go', () => load('free'))); }
-  const c = btn('Copy result', '', '', () => { const t = `Scoundrel ${mode === 'daily' ? 'daily ' + nice(s.date) : 'free run'}: ${won ? 'escaped' : 'fell'} with ${g.score} (${g.cleared}/44 cards)`; navigator.clipboard?.writeText(t).then(() => c.textContent = 'Copied', () => c.textContent = 'Copy blocked here'); }); row.append(c, btn('Stats', '', '', stats));
+  reward(e, row);
+  const c = btn('Copy result', '', '', () => { const t = `Scoundrel ${mode === 'daily' ? 'daily ' + nice(s.date) : 'free run'}: ${won ? 'escaped' : 'fell'} with ${g.score} (${g.cleared}/44 cards)`; navigator.clipboard?.writeText(t).then(() => c.textContent = 'Copied', () => c.textContent = 'Copy blocked here'); }); row.append(c, btn('Trophies', '', '', () => stats()));
 }
 function fresh() { saves.free = newFree(); load('free'); play('deal'); }
-function stats() {
-  const n = runs.length, wins = runs.filter(r => r.won).length, sorted = [...runs].sort((a, b) => a.t - b.t); let st = 0, bs = 0; for (const r of sorted) { st = r.won ? st + 1 : 0; bs = Math.max(bs, st); }
-  const cell = (v, l) => { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = v; d.append(b, l); return d; };
-  $('nums').replaceChildren(cell(n, 'runs'), cell(wins, 'escapes'), cell(n ? Math.round(wins / n * 100) + '%' : '–', 'escape rate'), cell(n ? Math.max(...runs.map(r => r.score)) : '–', 'best score'), cell(st, 'win streak'), cell(bs, 'best streak'));
-  $('days').replaceChildren(...Array.from({ length: 14 }, (_, i) => { const d = day(13 - i), r = dailyRun(d), x = document.createElement('span'), b = document.createElement('b'); x.className = r ? r.won ? 'w' : 'l' : ''; b.textContent = r ? r.score : '–'; x.append(nice(d), b); return x; }));
-  const top = [...runs].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, 8);
-  $('runs').replaceChildren(...(top.length ? top.map(r => { const d = document.createElement('div'), b = document.createElement('b'), un = Number(r.undos) || 0; b.textContent = r.score; d.append(new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), r.k === 'daily' ? ' daily' : ' free run', un ? `, ${un} undo${un > 1 ? 's' : ''}` : '', b); return d; }) : ['Finish a run and it shows up here.']));
-  $('sync').textContent = syncText; if (!$('dStat').open) $('dStat').showModal();
+const mk = (t, c, ...kids) => { const e = document.createElement(t); if (c) e.className = c; e.append(...kids); return e; };
+const heroOf = rank => sprite(24, 24, q => HERO(q, rank[1]));
+const image = (x, n) => typeof x === 'string' ? pic(icons[x], n + 1) : pic(art(x), n);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+let tab = 'hero', told = null;
+function countUp(el, to) { if (calm.matches || to < 2) { el.textContent = to; return; } const t0 = performance.now(), f = t => { const k = Math.min(1, Math.max(0, (t - t0) / 650)); el.textContent = Math.round(to * k); if (k < 1 && el.isConnected) requestAnimationFrame(f); else el.textContent = to; }; el.textContent = 0; requestAnimationFrame(f); }
+function xpBar(p, from) { const i = mk('i'), w = x => Math.max(0, Math.min(100, (x - p.from) / (p.to - p.from) * 100)) + '%'; i.style.width = w(from ?? p.from); setTimeout(() => { i.style.width = w(p.xp); }, 60); return mk('div', 'bar', i); }
+function stats(e, quiet) {
+  const p = progress(runs, day()), next = RANKS[p.level], body = [], got = TROPHIES.filter(t => hasWon(t, p)).length;
+  if (!quiet) { const h = mk('div', 'pic', pic(heroOf(p.rank), 3)); $('me').replaceChildren(h, mk('div', '', mk('h2', '', p.rank[0]), xpBar(p), mk('p', '', `Level ${p.level}. ${p.to - p.xp} XP to ${next ? next[0].toLowerCase() : 'level ' + (p.level + 1)}`))); }
+  $('tCups').textContent = `Trophies ${got}/${TROPHIES.length}`; $('tZoo').textContent = `Bestiary ${p.kinds}/26`;
+  for (const [k, id] of [['hero', 'tHero'], ['cups', 'tCups'], ['zoo', 'tZoo']]) { $(id).ariaSelected = tab === k; $(id).onclick = () => { tab = k; told = null; play('pick'); stats(null, true); $('pane').scrollTop = 0; }; }
+  const tell = (a, b) => { const d = mk('div', '', mk('b', '', a), b); d.id = 'tell'; return d; };
+  if (tab === 'hero') {
+    const cell = (ic, n, l, hot) => { const b = mk('b'); if (typeof n === 'number' && n > 1) countUp(b, n); else b.textContent = n; return mk('div', hot ? 'hot' : '', image(ic, 1), b, l); };
+    const nums = mk('div', '', cell({ s: 'd', v: 6 }, p.wins, p.runs ? `of ${plural(p.runs, 'run')} escaped` : 'escapes'), cell('flame', p.streak, p.bestStreak > p.streak ? `win streak, best ${p.bestStreak}` : 'win streak', p.streak > 1), cell('cup', p.best ?? '–', 'best score')); nums.id = 'nums';
+    const feats = mk('div', '', ...[[{ s: 's', v: 8 }, 'Monsters slain', p.slain], [{ s: 'd', v: 9 }, 'Damage blocked', p.blocked], [{ s: 'h', v: 8 }, 'Health drunk', p.healed], [{ s: 'c', v: 13 }, 'Damage taken', p.hurt]].map(([i, l, n]) => { const b = mk('b'); countUp(b, n); const c = pic(art(i), 2); c.style.margin = '-3px 0'; return mk('div', '', c, l, b); })); feats.id = 'feats';
+    const trail = mk('div', '', ...Array.from({ length: 14 }, (_, n) => { const d = day(13 - n), r = dailyRun(d), today = n === 13, b = mk('button', (r ? r.won ? 'w done' : 'l done' : '') + (today ? ' t' : ''), mk('span', '', r ? r.won ? String(r.score) : pic(icons.skull, 2) : today ? '?' : ''), today ? 'Today' : String(+d.slice(8)));
+      b.ariaLabel = `${nice(d)}: ${r ? (r.won ? 'escaped with ' : 'fell with ') + r.score : today ? 'not played yet, play now' : 'not played'}`; b.disabled = !r && !today; b.onclick = () => { if (today && !r) { $('dStat').close(); load('daily'); } else b.lastChild.textContent = r.score; }; return b; })); trail.id = 'days';
+    const top = [...runs].sort((a, b) => b.score - a.score || a.t - b.t).slice(0, 5);
+    const list = mk('div', '', ...(top.length ? top.map((r, n) => { const un = Number(r.undos) || 0; return mk('div', '', mk('span', 'm m' + (n + 1), String(n + 1)), mk('span', '', r.won ? 'Escaped' : 'Fell in the dungeon', mk('small', '', `${new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${r.k === 'daily' ? 'daily' : 'free run'}${un ? ', ' + plural(un, 'undo') : ''}`)), mk('b', '', String(r.score))); }) : ['Finish a run and it goes on the board.'])); list.id = 'runs';
+    const note = mk('p', '', syncText); note.style.cssText = 'margin:12px 0 0;font-size:18px';
+    body.push(nums, feats, mk('h3', '', p.dailyNow > 1 ? `Daily trail: ${p.dailyNow} days in a row` : 'Daily trail'), trail, mk('h3', '', 'Hall of fame'), list, note);
+  } else if (tab === 'cups') {
+    const t = TROPHIES.find(t => t[0] === told); body.push(t ? tell(t[1], hasWon(t, p) ? `Earned! ${t[2]}.` : `${t[2]}.${t[5] > 1 ? ` ${Math.min(t[4](p), t[5])} of ${t[5]} so far.` : ''}`) : tell(got ? `${plural(got, 'trophy').replace('trophys', 'trophies')} earned` : 'An empty shelf, for now', 'Tap one to see how to earn it.'));
+    body.push(mk('div', 'grid', ...TROPHIES.map(t => { const ok = hasWon(t, p), b = mk('button', ok ? '' : 'no', image(t[3], 2)); if (!ok && t[5] > 1) { const i = mk('i'); i.style.width = Math.min(100, t[4](p) / t[5] * 100) + '%'; b.append(mk('div', 'bar', i)); }
+      b.ariaLabel = `${t[1]}, ${ok ? 'earned' : 'locked'}`; b.ariaPressed = told === t[0]; b.onclick = () => { told = t[0]; play(ok ? 'equip' : 'pick'); buzz(ok ? 'equip' : 'weapon'); stats(null, true); }; return b; })));
+  } else {
+    const f = p.foes[told], c = told && { s: told[0], v: +told.slice(1) }; body.push(!told ? tell(p.kinds === 26 ? 'Every monster catalogued' : `${p.kinds} of 26 monsters slain`, 'Slay a monster to reveal it. Tap one for its record.') : f ? tell(`${nameOf(c)}, ${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}`, `Slain ${plural(f.n, 'time')}. It has cost you ${f.d} health.`) : tell('???', `${rank(c.v)} of ${c.s === 'c' ? 'clubs' : 'spades'}. You haven’t slain this one yet.`));
+    const cells = []; for (let v = 2; v <= 14; v++) for (const s of 'cs') { const k = s + v, x = p.foes[k], n = mk('span', '', x ? '×' + x.n : '?'), b = mk('button', x ? '' : 'no', pic(art({ s, v }), 2), n); b.ariaLabel = x ? `${nameOf({ s, v })}, slain ${plural(x.n, 'time')}` : 'Undiscovered monster'; b.ariaPressed = told === k; b.onclick = () => { told = k; play('pick'); buzz('monster'); stats(null, true); }; cells.push(b); }
+    body.push(mk('div', 'grid zoo', ...cells));
+  }
+  const y = $('pane').scrollTop, was = document.activeElement?.ariaLabel; $('pane').replaceChildren(...body); $('pane').scrollTop = y;
+  if (quiet && was) [...$('pane').querySelectorAll('button')].find(b => b.ariaLabel === was)?.focus({ preventScroll: true });
+  if (!$('dStat').open) { $('dStat').showModal(); $('pane').scrollTop = 0; }
+}
+function reward(e, row) { // what this run earned: XP, a new rank, trophies
+  const id = mode === 'daily' ? 'daily-' + cur().date : cur().seed, r = runs.find(x => x.id === id); if (!r) return;
+  const old = progress(runs.filter(x => x !== r), day()), p = progress(runs, day()), up = p.level > old.level, box2 = mk('div', '', mk('p', '', up ? `+${p.xp - old.xp} XP. You are now a ${p.rank[0].toLowerCase()}!`.replace('a legend', 'a legend') : `+${p.xp - old.xp} XP`), xpBar(p, Math.max(p.from, old.xp)), mk('p', '', `Level ${p.level}, ${p.to - p.xp} XP to the next`)); box2.id = 'gain'; e.insertBefore(box2, row);
+  const won = TROPHIES.filter(t => hasWon(t, p) && !hasWon(t, old));
+  for (const t of won.slice(0, 3)) e.insertBefore(mk('div', 'won', image(t[3], 2), mk('span', '', 'New trophy: ' + t[1])), row);
+  if (won.length > 3) e.insertBefore(mk('p', '', `and ${won.length - 3} more in the trophy room`), row);
 }
 
 // ---------- The scene: meadow, then mushroom cave, then crystal cavern ----------
 const stage = (() => {
-  const cv = $('cv'), x = cv.getContext('2d'), hero = sprite(24, 24, HERO); let back, w = 0, h = 50, key = '', foe = null, dying = 0, hurt = 0, lunge = 0, tick = 0;
+  const cv = $('cv'), x = cv.getContext('2d'), dressed = () => heroOf(progress(runs, day()).rank); let hero = dressed(), back, w = 0, h = 50, key = '', foe = null, dying = 0, hurt = 0, lunge = 0, tick = 0;
   const place = () => learning() ? (g.rooms > 2 ? 1 : 0) : g.over === 'won' ? 0 : g.deck.length > 26 ? 0 : g.deck.length > 11 ? 1 : 2;
   function paint(k) {
     const rnd = (n => () => (n = Math.imul(n ^ n >>> 13, 1540483477) + 12345 | 0, (n >>> 8 & 65535) / 65536))(k * 77 + 991);
@@ -256,7 +292,7 @@ const stage = (() => {
     if (f && !g.over || dying > 0) { const fx = Math.round(mid + c * .62 - 12), mob = isFoe(f); if (dying > 0 && dying % 2) return; x.fillStyle = '#00000038'; x.fillRect(fx + 3, 43, 18, 2); x.drawImage(art(f), fx + (dying > 0 ? 5 : 0), (mob ? 21 : 19) + (bob ^ 1)); }
   }
   setInterval(() => { if (document.hidden) return; tick++; if (dying > 0) dying--; if (hurt > 0) hurt--; if (lunge > 0) lunge--; frame(); }, 110);
-  return { set() { const px = PX(), nw = Math.ceil(document.documentElement.clientWidth / px), k = place() + ':' + nw; if (k !== key) { key = k; w = nw; cv.width = w; cv.height = h; cv.style.width = w * px + 'px'; cv.style.height = h * px + 'px'; back = paint(place()); } document.body.style.backgroundColor = ['#2f7a4a', '#7a3444', '#33468a'][place()]; document.body.dataset.place = place(); frame(); },
+  return { dress() { hero = dressed(); }, set() { const px = PX(), nw = Math.ceil(document.documentElement.clientWidth / px), k = place() + ':' + nw; if (k !== key) { key = k; w = nw; cv.width = w; cv.height = h; cv.style.width = w * px + 'px'; cv.style.height = h * px + 'px'; back = paint(place()); } document.body.style.backgroundColor = ['#2f7a4a', '#7a3444', '#33468a'][place()]; document.body.dataset.place = place(); frame(); },
     hit(f, d) { foe = f; dying = 6; lunge = 3; hurt = d ? 4 : 0; if (d && !calm.matches) { const s = $('cv'); s.classList.remove('shake'); void s.offsetWidth; s.classList.add('shake'); } } };
 })();
 
@@ -273,7 +309,7 @@ $('snd').onclick = settings;
 $('bSnd').onclick = () => { mute = !mute; store.set('mute', mute); play('pick'); settings(); draw(); };
 $('bVib').onclick = () => { still = !still; store.set('still', still); buzz('equip'); settings(); };
 $('tut').onclick = () => { $('dHelp').close(); load('tutorial'); }; $('leave').onclick = () => load('free');
-$('stat').onclick = stats; $('help').onclick = () => $('dHelp').showModal();
+$('stat').onclick = () => { tab = 'hero'; told = null; stats(); }; $('help').onclick = () => $('dHelp').showModal();
 $('undo').onclick = undo;
 $('fresh').onclick = () => cur().moves.length ? $('dNew').showModal() : fresh(); $('yes').onclick = () => { $('dNew').close(); fresh(); };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-x]')) d.close(); });
